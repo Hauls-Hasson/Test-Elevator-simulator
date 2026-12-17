@@ -157,14 +157,20 @@ public class Person {
     // Call elevator
     private void callElevator() {
 
-        System.out.println("Calling elevator...");
+    System.out.println("Calling elevator...");
 
-        elevator.moveToFloor(
-            floors.getPersonFloor(), false
-        );
+    int destination = floors.getPersonFloor();
+
+    Thread elevatorThread = new Thread(() -> {
+
+        elevator.moveToFloor(destination, false);
 
         System.out.println("Elevator has arrived!");
         System.out.println("Press E to enter.");
+
+    });
+
+    elevatorThread.start();
     }
 
     // Enter elevator

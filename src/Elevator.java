@@ -3,6 +3,11 @@ public class Elevator {
 
     private Floors floors;
     private boolean doorsOpen = false;
+    private volatile boolean moving = false;
+
+    public boolean isMoving() {
+    return moving;
+    }
 
     public Elevator(Floors floors) {
         this.floors = floors;
@@ -24,18 +29,29 @@ public class Elevator {
 
     public void moveToFloor(int destination, boolean personInside) {
 
-        if (destination < 0 || destination > 7) {
-            System.out.println("Invalid destination.");
-            return;
+        if (moving) {
+            System.out.println("Elevator is already moving.");
+        return;
         }
 
-        if (destination == floors.getElevatorFloor()) {
+        moving = true;
+
+        try {
+
+            if (destination < 0 || destination > 7) {
+            System.out.println("Invalid destination.");
+            return;
+            }
+
+            if (destination == floors.getElevatorFloor()) {
             System.out.println("Elevator is already on this floor.");
+
             if (!doorsOpen) {
                 openDoors();
+                }
+
+                return;
             }
-            return;
-        }
 
         closeDoors();
 
@@ -59,7 +75,6 @@ public class Elevator {
 
             floors.setElevatorFloor(currentFloor);
 
-            // Update the person's floor if inside
             if (personInside) {
                 floors.setPersonFloor(currentFloor);
             }
@@ -70,5 +85,9 @@ public class Elevator {
         System.out.println("Elevator arrived at floor " + destination + "!");
 
         openDoors();
+
+    } finally {
+        moving = false;
     }
+}
 }
