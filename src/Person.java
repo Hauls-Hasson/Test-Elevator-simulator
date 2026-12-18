@@ -34,15 +34,20 @@ public class Person {
             String input = scanner.nextLine();
 
             if (input.equalsIgnoreCase("q")) {
+
                 running = false;
                 System.out.println("Simulation ended.");
+
             }
 
             else if (insideElevator) {
+
                 handleInsideInput(input);
+
             }
 
             else {
+
                 handleOutsideInput(input);
             }
         }
@@ -58,6 +63,7 @@ public class Person {
         System.out.println("ELEVATOR FLOOR: " + floors.getElevatorFloor());
         System.out.println("INSIDE ELEVATOR: " + insideElevator);
         System.out.println("DOORS OPEN: " + elevator.areDoorsOpen());
+        System.out.println("ELEVATOR MOVING: " + elevator.isMoving());
         System.out.println("-------------------------");
     }
 
@@ -67,9 +73,10 @@ public class Person {
         if (!insideElevator) {
 
             System.out.println("\nOUTSIDE THE ELEVATOR");
-            System.out.println("1-7: Change floor");
+            System.out.println("0-7: Change floor");
             System.out.println("SPACE: Call elevator");
             System.out.println("E: Enter elevator");
+            System.out.println("R: Show pending requests");
             System.out.println("Q: Quit");
 
         }
@@ -77,10 +84,11 @@ public class Person {
         else {
 
             System.out.println("\nINSIDE THE ELEVATOR");
-            System.out.println("1-7: Select destination floor");
+            System.out.println("0-7: Select destination floor");
             System.out.println("O: Open doors");
             System.out.println("C: Close doors");
-            System.out.println("L: Leave elevator (doors must be open)");
+            System.out.println("L: Leave elevator");
+            System.out.println("R: Show pending requests");
             System.out.println("Q: Quit");
         }
     }
@@ -88,7 +96,7 @@ public class Person {
     // Handle commands when outside the elevator
     private void handleOutsideInput(String input) {
 
-        if (input.matches("[1-7]")) {
+        if (input.matches("[0-7]")) {
 
             changeFloor(Integer.parseInt(input));
 
@@ -106,6 +114,12 @@ public class Person {
 
         }
 
+        else if (input.equalsIgnoreCase("r")) {
+
+            elevator.showRequests();
+
+        }
+
         else {
 
             invalidInput();
@@ -115,9 +129,10 @@ public class Person {
     // Handle commands when inside the elevator
     private void handleInsideInput(String input) {
 
-        if (input.matches("[1-7]")) {
+        if (input.matches("[0-7]")) {
 
             int destination = Integer.parseInt(input);
+
             selectDestination(destination);
 
         }
@@ -140,6 +155,12 @@ public class Person {
 
         }
 
+        else if (input.equalsIgnoreCase("r")) {
+
+            elevator.showRequests();
+
+        }
+
         else {
 
             invalidInput();
@@ -149,6 +170,15 @@ public class Person {
     // Change person's floor
     private void changeFloor(int newFloor) {
 
+        if (insideElevator) {
+
+            System.out.println(
+                "You cannot change floors manually while inside the elevator."
+            );
+
+            return;
+        }
+
         floors.setPersonFloor(newFloor);
 
         System.out.println("You are now on floor " + newFloor);
@@ -157,29 +187,43 @@ public class Person {
     // Call elevator
     private void callElevator() {
 
-    System.out.println("Calling elevator...");
+        if (insideElevator) {
 
-    int destination = floors.getPersonFloor();
+            System.out.println(
+                "You are already inside the elevator."
+            );
 
-    Thread elevatorThread = new Thread(() -> {
+            return;
+        }
 
-        elevator.moveToFloor(destination, false);
+        int currentFloor = floors.getPersonFloor();
 
-        System.out.println("Elevator has arrived!");
-        System.out.println("Press E to enter.");
+        System.out.println(
+            "Calling elevator from floor " + currentFloor + "..."
+        );
 
-    });
-
-    elevatorThread.start();
+        elevator.requestStop(currentFloor);
     }
 
     // Enter elevator
     private void enterElevator() {
 
+        if (insideElevator) {
+
+            System.out.println("You are already inside the elevator.");
+
+            return;
+        }
+
         if (floors.getPersonFloor() == floors.getElevatorFloor()
-            && elevator.areDoorsOpen()) {
+            && elevator.areDoorsOpen()
+            && !elevator.isMoving()) {
 
             insideElevator = true;
+
+            floors.setPassengerInside(true);
+
+            floors.setPersonFloor(floors.getElevatorFloor());
 
             System.out.println("You entered the elevator!");
 
@@ -196,13 +240,50 @@ public class Person {
     // Select elevator destination
     private void selectDestination(int destination) {
 
-        System.out.println("Selecting floor " + destination + "...");
+        if (!insideElevator) {
 
-        elevator.moveToFloor(destination, true);
+            System.out.println(
+                "You must be inside the elevator to select a destination."
+            );
+
+            return;
+        }
+
+        System.out.println(
+            "Selecting floor " + destination + "..."
+        );
+
+        boolean added = elevator.requestStop(destination);
+
+        if (!added) {
+
+            System.out.println(
+                "This floor is already in the request list "
+                + "or is currently being served."
+            );
+        }
     }
 
     // Open elevator doors
     private void openDoors() {
+
+        if (!insideElevator) {
+
+            System.out.println(
+                "You must be inside the elevator to operate its doors."
+            );
+
+            return;
+        }
+
+        if (elevator.isMoving()) {
+
+            System.out.println(
+                "You cannot open the doors while the elevator is moving."
+            );
+
+            return;
+        }
 
         if (!elevator.areDoorsOpen()) {
 
@@ -219,6 +300,24 @@ public class Person {
     // Close elevator doors
     private void closeDoors() {
 
+        if (!insideElevator) {
+
+            System.out.println(
+                "You must be inside the elevator to operate its doors."
+            );
+
+            return;
+        }
+
+        if (elevator.isMoving()) {
+
+            System.out.println(
+                "The elevator is moving."
+            );
+
+            return;
+        }
+
         if (elevator.areDoorsOpen()) {
 
             elevator.closeDoors();
@@ -234,9 +333,21 @@ public class Person {
     // Leave elevator
     private void leaveElevator() {
 
-        if (elevator.areDoorsOpen()) {
+        if (!insideElevator) {
+
+            System.out.println("You are not inside the elevator.");
+
+            return;
+        }
+
+        if (elevator.areDoorsOpen()
+            && !elevator.isMoving()) {
+
+            floors.setPersonFloor(floors.getElevatorFloor());
 
             insideElevator = false;
+
+            floors.setPassengerInside(false);
 
             System.out.println(
                 "You left the elevator on floor "
@@ -248,7 +359,8 @@ public class Person {
         else {
 
             System.out.println(
-                "You cannot leave while the doors are closed."
+                "You cannot leave while the doors are closed "
+                + "or the elevator is moving."
             );
         }
     }
