@@ -1,4 +1,3 @@
-
 public class Floors {
 
     private int personFloor = 0;

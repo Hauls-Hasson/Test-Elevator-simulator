@@ -1,4 +1,4 @@
-
+import java.util.Set;
 import java.util.TreeSet;
 
 public class Elevator {
@@ -61,44 +61,42 @@ public class Elevator {
         }
     }
 
-    // Add a floor request
+    // NEW: true when the direction is UP (used by the GUI arrows)
+    public boolean isDirectionUp() {
+
+        synchronized (lock) {
+            return direction == Direction.UP;
+        }
+    }
+
+    // NEW: copy of the pending floors (used by the GUI buttons)
+    public Set<Integer> getRequests() {
+
+        synchronized (lock) {
+            return new TreeSet<>(requests);
+        }
+    }
+
+    // Add a floor request (no messages are printed anymore)
     public boolean requestStop(int floor) {
 
         if (floor < 0 || floor > 7) {
-
-            System.out.println("Invalid floor.");
-
             return false;
         }
 
         synchronized (lock) {
 
-            // Check if the elevator is already serving this floor
+            // The elevator is already serving this floor
             if (floor == floors.getElevatorFloor() && doorsOpen) {
-
-                System.out.println(
-                    "Elevator is already serving floor " + floor + "."
-                );
-
                 return false;
             }
 
-            // Check for duplicate requests
+            // Duplicate request
             if (requests.contains(floor)) {
-
-                System.out.println(
-                    "Floor " + floor + " is already in the request list."
-                );
-
                 return false;
             }
 
-            // Add request
             requests.add(floor);
-
-            System.out.println(
-                "Floor " + floor + " added to the request list."
-            );
 
             lock.notifyAll();
 
@@ -152,11 +150,11 @@ public class Elevator {
 
                     openDoorsInternal();
 
-                    mustStop = true;
+                    // NEW: update the arrows while the doors are open,
+                    // so they already show where the elevator goes next
+                    updateDirection(currentFloor);
 
-                    System.out.println(
-                        "Elevator stopped at floor " + currentFloor + "."
-                    );
+                    mustStop = true;
                 }
 
                 else {
@@ -218,10 +216,6 @@ public class Elevator {
                 }
 
                 floors.setElevatorFloor(currentFloor);
-
-                System.out.println(
-                    "Elevator passing floor " + currentFloor + "."
-                );
             }
         }
     }
@@ -231,44 +225,30 @@ public class Elevator {
 
         if (direction == Direction.UP) {
 
-            // Find requests above the elevator
             Integer nextUp = requests.higher(currentFloor);
 
             if (nextUp == null) {
 
-                // No more requests above
-                // Check for requests below
                 Integer nextDown = requests.lower(currentFloor);
 
                 if (nextDown != null) {
 
                     direction = Direction.DOWN;
-
-                    System.out.println(
-                        "Elevator direction changed to DOWN."
-                    );
                 }
             }
         }
 
         else {
 
-            // Find requests below the elevator
             Integer nextDown = requests.lower(currentFloor);
 
             if (nextDown == null) {
 
-                // No more requests below
-                // Check for requests above
                 Integer nextUp = requests.higher(currentFloor);
 
                 if (nextUp != null) {
 
                     direction = Direction.UP;
-
-                    System.out.println(
-                        "Elevator direction changed to UP."
-                    );
                 }
             }
         }
@@ -276,10 +256,6 @@ public class Elevator {
 
     // Wait five seconds with doors open
     private void waitWithDoorsOpen() {
-
-        System.out.println(
-            "Doors will remain open for 5 seconds."
-        );
 
         long endTime = System.nanoTime()
             + DOOR_WAIT_TIME * 1_000_000L;
@@ -313,10 +289,6 @@ public class Elevator {
 
             // Close doors after the waiting period
             closeDoorsInternal();
-
-            System.out.println(
-                "Five seconds completed. Elevator ready to move."
-            );
         }
     }
 
@@ -361,36 +333,10 @@ public class Elevator {
     private void openDoorsInternal() {
 
         doorsOpen = true;
-
-        System.out.println("Elevator doors opened.");
     }
 
     private void closeDoorsInternal() {
 
         doorsOpen = false;
-
-        System.out.println("Elevator doors closed.");
-    }
-
-    // Display pending requests
-    public void showRequests() {
-
-        synchronized (lock) {
-
-            System.out.println("\n----- ELEVATOR REQUESTS -----");
-
-            System.out.println("Pending floors: " + requests);
-
-            System.out.println("Current floor: "
-                + floors.getElevatorFloor());
-
-            System.out.println("Direction: " + direction);
-
-            System.out.println("Moving: " + moving);
-
-            System.out.println("Doors open: " + doorsOpen);
-
-            System.out.println("-----------------------------");
-        }
     }
 }

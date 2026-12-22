@@ -1,14 +1,29 @@
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        Floors floors = new Floors();
+        SwingUtilities.invokeLater(() -> {
 
-        Elevator elevator = new Elevator(floors);
+            try {
+                // Metal look and feel respects custom button colors on every OS
+                UIManager.setLookAndFeel(
+                    UIManager.getCrossPlatformLookAndFeelClassName()
+                );
+            } catch (Exception ignored) {
+            }
 
-        Person person = new Person(floors, elevator);
+            Floors floors = new Floors();
 
-        person.start();
+            Elevator elevator = new Elevator(floors);
+
+            Person person = new Person(floors, elevator);
+
+            ElevatorGUI gui = new ElevatorGUI(floors, elevator, person);
+
+            gui.setVisible(true);
+        });
     }
 }
